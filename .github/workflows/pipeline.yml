@@ -21,3 +21,5 @@ jobs:
         run: npm run build
       - name: Check Test 
         run: npm run test
+      - name: Check end to end testing
+        run: npm run test:e2e
