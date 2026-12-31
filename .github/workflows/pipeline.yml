@@ -10,7 +10,8 @@ on:
     types: [opened, synchronize]
 
 jobs:
-  simple_deployment_pipeline:
+  
+  build_and_test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -29,6 +30,14 @@ jobs:
         run: npx playwright install chromium --with-deps
       - name: Check end to end testing
         run: npm run test:e2e
+  
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6        
+        with:          
+          node-version: '24'
       - name: Deploy
         # Only run this step when pushing or merging to main (not on pull requests)
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(toJson(github.event.commits.*.message), '#skip') }}
@@ -36,13 +45,31 @@ jobs:
           deploy_url: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           curl "$deploy_url"
-      - name: Discord messaging
+  
+  notify_failure:
+    needs: [build_and_test, deploy]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord (failure)
         uses: sarisia/actions-status-discord@v1
-        if: always() # make sure failure is reported
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: failure
+  
+  notify_success:
+    needs: [build_and_test, deploy]
+    if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(toJson(github.event.commits.*.message), '#skip') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord (success)
+        uses: sarisia/actions-status-discord@v1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: success
+  
   tag_release:
-    needs: [simple_deployment_pipeline]
+    needs: [build_and_test, deploy]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(toJson(github.event.commits.*.message), '#skip') }}
     runs-on: ubuntu-latest
     permissions:
