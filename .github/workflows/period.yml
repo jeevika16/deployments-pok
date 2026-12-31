@@ -3,7 +3,11 @@ name: Periodic Hello
 on:
   workflow_dispatch:
   schedule:
-    - cron: '5 * * * *'
+    - cron: '*/5 * * * *'
+  # Uncomment below if you also want pushes to main to trigger it:
+  # push:
+  #   branches:
+  #     - main
 
 jobs:
   health_check:
